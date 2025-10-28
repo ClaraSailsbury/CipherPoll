@@ -1,0 +1,63 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cipher-bg: #0A0E1A;
+  --cipher-card: #1A1F2E;
+  --cipher-border: #2A3F5F;
+  --cipher-primary: #0066FF;
+  --cipher-secondary: #00CCFF;
+  --cipher-accent: #6600FF;
+  --cipher-green: #00FF66;
+}
+
+body {
+  background-color: var(--cipher-bg);
+  color: white;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.cipher-card {
+  background: var(--cipher-card);
+  border: 1px solid var(--cipher-border);
+  border-radius: 12px;
+  padding: 1.5rem;
+}
+
+.cipher-button {
+  background: linear-gradient(135deg, var(--cipher-primary), var(--cipher-secondary));
+  color: white;
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.cipher-button:hover {
+  opacity: 0.9;
+  transform: translateY(-2px);
+}
+
+.cipher-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.cipher-input {
+  background: var(--cipher-card);
+  border: 1px solid var(--cipher-border);
+  color: white;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  width: 100%;
+}
+
+.cipher-input:focus {
+  outline: none;
+  border-color: var(--cipher-primary);
+}
+
