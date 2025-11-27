@@ -12,6 +12,9 @@ if (!fs.existsSync(outdir)) {
 const dir = path.resolve(rel);
 const deploymentsDir = path.join(dir, "deployments");
 
+// Check if we're in Vercel build environment (no parent directory access)
+const isVercelBuild = !fs.existsSync(dir) || process.env.VERCEL === "1";
+
 function readDeployment(chainName, chainId, contractName, optional) {
   const chainDeploymentDir = path.join(deploymentsDir, chainName);
 
@@ -41,18 +44,90 @@ function readDeployment(chainName, chainId, contractName, optional) {
   return obj;
 }
 
-// Localhost deployment (required)
-const deployLocalhost = readDeployment("localhost", 31337, CONTRACT_NAME, false);
+// Try to read existing ABI file if in Vercel build
+function readExistingABI() {
+  const abiFile = path.join(outdir, `${CONTRACT_NAME}ABI.ts`);
+  if (fs.existsSync(abiFile)) {
+    try {
+      const content = fs.readFileSync(abiFile, "utf-8");
+      // Extract the ABI object from the TypeScript file
+      const match = content.match(/export const \w+ABI = ({[\s\S]*?}) as const;/);
+      if (match) {
+        // Use JSON.parse after cleaning up the string
+        const jsonStr = match[1].replace(/\s+/g, ' ').trim();
+        const abiObj = JSON.parse(jsonStr);
+        return abiObj.abi;
+      }
+    } catch (e) {
+      console.warn("⚠️  Could not read existing ABI file:", e.message);
+    }
+  }
+  return null;
+}
 
-// Sepolia deployment (optional)
-let deploySepolia = readDeployment("sepolia", 11155111, CONTRACT_NAME, true);
-if (!deploySepolia) {
-  deploySepolia = { 
-    abi: deployLocalhost.abi, 
-    address: "0x0000000000000000000000000000000000000000",
-    chainId: 11155111,
-    chainName: "sepolia"
-  };
+// Try to read existing Addresses file
+function readExistingAddresses() {
+  const addressesFile = path.join(outdir, `${CONTRACT_NAME}Addresses.ts`);
+  if (fs.existsSync(addressesFile)) {
+    try {
+      const content = fs.readFileSync(addressesFile, "utf-8");
+      // Extract Sepolia address
+      const sepoliaMatch = content.match(/"11155111":\s*{\s*address:\s*"([^"]+)"/);
+      if (sepoliaMatch) {
+        return sepoliaMatch[1];
+      }
+    } catch (e) {
+      console.warn("⚠️  Could not read existing Addresses file:", e.message);
+    }
+  }
+  return null;
+}
+
+let deployLocalhost, deploySepolia;
+
+if (isVercelBuild) {
+  console.log("🌐 Vercel build detected, using existing deployment files");
+  
+  // Use existing ABI if available
+  const existingABI = readExistingABI();
+  const existingSepoliaAddress = readExistingAddresses();
+  
+  // Hardcoded Sepolia deployment info (fallback)
+  const SEPOLIA_ADDRESS = existingSepoliaAddress || "0x06bCFE97FF07873d63c690E2c72A76FF09A30e06";
+  
+  if (existingABI) {
+    console.log("✅ Using existing ABI and addresses from repository");
+    deployLocalhost = {
+      abi: existingABI,
+      address: "0x0000000000000000000000000000000000000000",
+      chainId: 31337,
+      chainName: "localhost"
+    };
+    deploySepolia = {
+      abi: existingABI,
+      address: SEPOLIA_ADDRESS,
+      chainId: 11155111,
+      chainName: "sepolia"
+    };
+  } else {
+    console.error("❌ No existing ABI found and cannot access deployment files in Vercel build");
+    console.error("   Please ensure ABI files are committed to the repository");
+    process.exit(1);
+  }
+} else {
+  // Localhost deployment (required)
+  deployLocalhost = readDeployment("localhost", 31337, CONTRACT_NAME, false);
+
+  // Sepolia deployment (optional)
+  deploySepolia = readDeployment("sepolia", 11155111, CONTRACT_NAME, true);
+  if (!deploySepolia) {
+    deploySepolia = { 
+      abi: deployLocalhost.abi, 
+      address: "0x0000000000000000000000000000000000000000",
+      chainId: 11155111,
+      chainName: "sepolia"
+    };
+  }
 }
 
 // Verify ABI compatibility
